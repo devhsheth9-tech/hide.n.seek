@@ -34,8 +34,8 @@ button.go,.btn.go{background:var(--sun)}button:active{transform:translateY(2px)}
 #num.low{background:var(--hot);color:#fff}
 #stick{position:fixed;left:24px;bottom:34px;width:124px;height:124px;border-radius:50%;background:#fff5;border:4px solid #0c302d88;pointer-events:none}
 #stick i{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:var(--sun);border:4px solid var(--ink)}
-#act{position:fixed;right:18px;bottom:34px;display:grid;gap:10px;justify-items:end}
-#act button{min-height:58px;min-width:104px}
+#act{position:fixed;right:14px;bottom:52px;display:grid;grid-template-columns:auto auto;gap:10px}
+#act button{min-height:62px;min-width:88px;padding:6px 10px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#act button.dn{transform:translateY(2px);filter:brightness(.88)}#act #main{order:-1}
 #act button[aria-pressed=true]{background:#8fe3a8}
 #dot{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0c302d;pointer-events:none}
 #card{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));max-height:calc(100% - 90px);overflow-y:auto;background:var(--card);border:4px solid var(--ink);border-radius:22px;padding:16px 18px;-webkit-user-select:auto;user-select:auto}
@@ -55,8 +55,8 @@ a{color:#0b6b60;font-weight:600}
 #keys{position:fixed;left:18px;bottom:18px;background:#0c302dd9;color:#fff;border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:auto auto;gap:5px 12px;font-size:16px;align-items:center;pointer-events:none}
 #keys b{background:#fff;color:var(--ink);border-radius:7px;padding:1px 9px;font-weight:600;text-align:center}
 /* iPad: bigger controls, held at the sides */
-@media(min-width:700px) and (min-height:600px){#top{left:20px;right:20px;top:18px}#num{font-size:52px;min-width:104px}#say{font-size:21px}#stick{left:44px;bottom:70px;transform:scale(1.3);transform-origin:0 100%}#act{right:40px;bottom:70px}#act button{min-height:76px;min-width:140px;font-size:21px}}
-.keyed #act{bottom:18px;right:18px}.keyed #act button{min-height:52px;min-width:120px;font-size:18px}
+@media(min-width:700px) and (min-height:600px){#top{left:20px;right:20px;top:18px}#num{font-size:52px;min-width:104px}#say{font-size:21px}#stick{left:44px;bottom:70px;transform:scale(1.3);transform-origin:0 100%}#act{right:40px;bottom:70px}#act button{min-height:82px;min-width:128px;font-size:21px}}
+.keyed #act{bottom:18px;right:18px}.keyed #act button{min-height:50px;min-width:110px;font-size:18px}
 /* wide screens: the card sits at the left and the world fills the rest */
 @media(min-width:900px){#card{left:32px;bottom:auto;top:50%;transform:translateY(-50%);width:460px;padding:24px 26px}#card h1{font-size:38px}.lead{font-size:18px}}
 @media(max-height:460px){#card{bottom:8px;max-height:calc(100% - 66px)}#stick,#act{bottom:16px}}
@@ -79,7 +79,7 @@ a{color:#0b6b60;font-weight:600}
 <div id="stick" hidden><i></i></div>
 <div id="sta" hidden aria-hidden="true"><i></i></div>
 <div id="keys" hidden></div>
-<div id="act" hidden><button id="run" aria-pressed="false">Sprint</button><button id="duck" aria-pressed="false">Duck</button><button id="main" class="go"></button></div>
+<div id="act" hidden><button id="run" aria-pressed="false">Sprint</button><button id="jump">Jump</button><button id="duck" aria-pressed="false">Duck</button><button id="main" class="go"></button></div>
 <section id="card"><h1>hide.n.seek</h1><p class="lead">A free 3D hide n seek game you play in your browser. Run, duck behind something and stay quiet while the seeker counts to 45. Make an online party with friends, hide alone or seek alone.</p><p class="lead"><a href="/how-to-play">How to play</a></p><p class="lead">Building the world…</p></section>
 <script src="/three-r128.min.js"></script>
 <script type="module" src="/game.js"></script>

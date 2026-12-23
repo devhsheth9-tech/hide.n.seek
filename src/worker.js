@@ -127,15 +127,15 @@ export class Party extends DurableObject {
     const host = s.host === p.id, L = this.live.get(p.id);
     switch (m.t) {
       case 'pos':
-        if (L && !L.out && [m.x, m.z, m.y, m.m].every(Number.isFinite)) {
-          L.x = Math.max(-20, Math.min(20, m.x)); L.z = Math.max(-20, Math.min(20, m.z)); L.y = m.y % 7; L.m = Math.max(0, Math.min(9, m.m)); L.d = !!m.d;
+        if (L && [m.x, m.z, m.y, m.m].every(Number.isFinite)) {
+          L.x = Math.max(-R.HALF, Math.min(R.HALF, m.x)); L.z = Math.max(-R.HALF, Math.min(R.HALF, m.z)); L.y = m.y % 7; L.m = Math.max(0, Math.min(9, m.m)); L.d = !!m.d; L.h = Number.isFinite(m.h) ? Math.max(0, Math.min(8, m.h)) : 0;
         }
         return;
       case 'catch': { const by = m.by && p.id === s.drv ? this.player(m.by) : null; return this.grab(by?.bot ? by : p, m.id); }
       case 'bp':
         if (p.id === s.drv && Array.isArray(m.b)) for (const b of m.b.slice(0, MAX)) {
           if (!Array.isArray(b) || !b.every(Number.isFinite) || !this.player(b[0])?.bot) continue;
-          const B = this.live.get(b[0]); if (B && !B.out) { B.x = Math.max(-20, Math.min(20, b[1])); B.z = Math.max(-20, Math.min(20, b[2])); B.y = b[3] % 7; B.d = !!b[4]; B.m = Math.max(0, Math.min(9, b[5])); }
+          const B = this.live.get(b[0]); if (B) { B.x = Math.max(-R.HALF, Math.min(R.HALF, b[1])); B.z = Math.max(-R.HALF, Math.min(R.HALF, b[2])); B.y = b[3] % 7; B.d = !!b[4]; B.m = Math.max(0, Math.min(9, b[5])); }
         }
         return;
       case 'hid': if (!!p.hid !== !!m.v) { p.hid = !!m.v; await this.share(); } return;
@@ -260,24 +260,30 @@ export class Party extends DurableObject {
     const s = this.s, F = R.FLAG, r = (n) => Math.round(n * 100) / 100, ps = [];
     for (const [id, L] of this.live) {
       if (s.ph === 'hide' && to.id === s.sk) break; // the seeker gets no positions while counting
-      ps.push([id, r(L.x), r(L.z), r(L.y), L.d ? 1 : 0, r(L.m), (L.mark ? F.mark : 0) | (L.out ? F.out : 0) | (L.fx.glow || L.fx.squeak ? F.shine : 0) | (L.fx.head ? F.head : 0) | (L.fx.frozen ? F.frozen : 0) | (this.player(id)?.on ? 0 : F.away)]);
+      ps.push([id, r(L.x), r(L.z), r(L.y), L.d ? 1 : 0, r(L.m), (L.mark ? F.mark : 0) | (L.out ? F.out : 0) | (L.fx.glow || L.fx.squeak ? F.shine : 0) | (L.fx.head ? F.head : 0) | (L.fx.frozen ? F.frozen : 0) | (this.player(id)?.on ? 0 : F.away), r(L.h ?? 0)]);
     }
     return { t: 'tick', left: r(this.left_), ps };
   }
   grab(p, id) {
     const s = this.s, S = this.live.get(p.id), L = this.live.get(id);
-    if (s.ph !== 'seek' || p.id !== s.sk || id === s.sk || !S || !L || L.out || S.fx.butter) return;
+    if (s.ph !== 'seek' || id === s.sk || !S || !L || L.out || S.fx.butter || S.fx.swap || (p.id !== s.sk && !S.out)) return;
     if (Math.hypot(S.x - L.x, S.z - L.z) > (S.fx.net ? R.NET_REACH : R.REACH) + 2) return; // 2 m of slack for lag
-    L.out = true; L.mark = false; L.fx = {};
-    this.all({ t: 'found', id });
+    L.out = true; L.mark = false; L.fx = { swap: R.SWAP }; // the caught player joins the seekers after a moment
+    S.n = (S.n ?? 0) + 1;
+    this.all({ t: 'found', id, by: p.id });
     if (this.hiders().every((q) => this.live.get(q.id)?.out)) this.ctx.waitUntil(this.finish(''));
   }
   async finish(note) {
     const s = this.s, hs = this.hiders(); let got = 0;
     if (s.ph !== 'seek' && s.ph !== 'hide') return;
     const counted = s.ph === 'seek' && !note;
-    for (const p of hs) { const out = this.live.get(p.id)?.out; if (out) got++; else if (counted) p.sc += 3; p.log = out ? 'Found' : counted ? 'Never found, +3' : 'No points this round'; }
-    const sk = this.player(s.sk); if (sk) { const b = got + (hs.length && got === hs.length ? 2 : 0); sk.sc += b; sk.log = `Seeker, found ${got} of ${hs.length}, +${b}`; }
+    for (const p of hs) {
+      const L = this.live.get(p.id), n = L?.n ?? 0;
+      if (L?.out) { got++; p.sc += n; p.log = n ? `Found, then helped find ${n}, +${n}` : 'Found'; }
+      else { if (counted) p.sc += 3; p.log = counted ? 'Never found, +3' : 'No points this round'; }
+    }
+    const sk = this.player(s.sk), n = this.live.get(s.sk)?.n ?? 0;
+    if (sk) { const b = n + (hs.length && got === hs.length ? 2 : 0); sk.sc += b; sk.log = `Seeker, found ${n} of ${hs.length}, +${b}`; }
     this.stop(); s.ph = 'end'; s.note = note; s.at = s.pub ? Date.now() + 8000 : 0; await this.share();
   }
 }

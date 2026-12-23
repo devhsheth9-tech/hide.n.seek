@@ -1,7 +1,8 @@
 // Rules shared by the game in the browser and the party server.
 export const COUNT = 45;          // seconds to hide
-export const SEEK_ALONE = 90;     // seconds to seek, on one device
-export const SEEK_PARTY = 120;    // seconds to seek, in an online party
+export const HALF = 40;           // the world is this far from the middle to each edge, in metres
+export const SEEK_ALONE = 150;    // seconds to seek, on one device
+export const SEEK_PARTY = 180;    // seconds to seek, in an online party
 export const STILL = 5;           // seconds in one place before a hider is marked
 export const STILL_R = 2.5;       // how far counts as moving to a new place
 export const REACH = 6;           // how far the seeker can catch
@@ -15,20 +16,21 @@ export const POWERS = {
   boots: { n: 'Speed boots', t: 8, good: true, d: 'You run much faster' },
   xray: { n: 'X-ray goggles', t: 4, good: true, d: 'Everyone shows through walls' },
   net: { n: 'Net launcher', t: 10, good: true, d: 'Catch from far away' },
-  freeze: { n: 'Freeze blaster', t: 3, good: true, d: 'Hiders near you are frozen' },
+  freeze: { n: 'Freeze blaster', t: 5, good: true, d: 'Hiders near you are frozen' },
   lead: { n: 'Lead boots', t: 6, good: false, d: 'You can only plod' },
   fog: { n: 'Fog machine', t: 8, good: false, d: 'It went off in your face' },
   dizzy: { n: 'Dizzy hammer', t: 6, good: false, d: 'Left is right, forward is back' },
   butter: { n: 'Butter gloves', t: 5, good: false, d: 'You can\'t catch anyone' },
 };
 export const CURSES = {
-  squeak: { n: 'Squeaky shoes', t: 4, d: 'The seeker knows where you are' },
-  heavy: { n: 'Heavy feet', t: 5, d: 'You run at half speed' },
-  glow: { n: 'Glow paint', t: 5, d: 'You shine through walls' },
-  head: { n: 'Big head', t: 10, d: 'Much harder to hide' },
-  gum: { n: 'Sticky gum', t: 2.5, d: 'You\'re stuck to the floor' },
-  knees: { n: 'Stiff knees', t: 10, d: 'You can\'t duck' },
+  squeak: { n: 'Squeaky shoes', t: 8, d: 'The seeker knows where you are' },
+  heavy: { n: 'Heavy feet', t: 12, d: 'You run at half speed' },
+  glow: { n: 'Glow paint', t: 10, d: 'You shine through walls' },
+  head: { n: 'Big head', t: 15, d: 'Much harder to hide' },
+  gum: { n: 'Sticky gum', t: 5, d: 'You\'re stuck to the floor' },
+  knees: { n: 'Stiff knees', t: 15, d: 'You can\'t duck' },
 };
+export const SWAP = 3;            // seconds before a caught player can start seeking
 export const FREEZE_R = 14;
 export const NET_REACH = 14;
 
