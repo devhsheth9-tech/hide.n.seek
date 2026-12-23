@@ -2,9 +2,13 @@
 
 A 3D hide-and-seek game for phones, iPads and laptops. The seeker counts to 45.
 
-- Play with friends (2 to 8 people taking turns on one screen), hide alone, or seek alone.
+- Online parties for 2 to 8 players with a 5-letter code, taking turns on one screen, hiding alone, or seeking alone.
+- Hiders who stay put for 5 seconds are marked. The seeker gets a good or bad power every 20 seconds, and hiders risk something bad every 15.
 - Vote for a setting, or use photos of your own room as the walls. Photos never leave the device.
 
-The whole game is in `public/index.html`, with no build step. three.js r128 (MIT) and the Fredoka font (OFL) are included.
+- `public/game.js`: the game. `public/rules.js`: timings and powers, shared with the server.
+- `src/worker.js`: the party server, one Durable Object per party.
+
+There is no build step. three.js r128 (MIT) and the Fredoka font (OFL) are included.
 
 Cloudflare Workers serves the `public` folder. When this repository is connected to Cloudflare, each push to `main` updates the site. Deploy command: `npx wrangler deploy`.
