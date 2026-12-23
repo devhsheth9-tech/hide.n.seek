@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="description" content="Run, duck and hide in 3D while the seeker counts to 45. Play alone or with friends on a phone, iPad or laptop.">
+<meta name="description" content="Play hide.n.seek, a free 3D hide n seek game in your browser. Run, duck and hide while the seeker counts to 45. Play alone or with friends on phone, iPad or laptop.">
+<link rel="canonical" href="https://hide-n-seek.oddworkers.workers.dev/">
 <meta name="theme-color" content="#a8e6cf">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>hide.n.seek</title>
-<meta property="og:title" content="hide.n.seek"><meta property="og:description" content="3D hide and seek. The seeker counts to 45. Where will you be?"><meta property="og:type" content="website">
+<title>hide.n.seek: free 3D hide n seek game online</title>
+<meta property="og:title" content="hide.n.seek: free 3D hide n seek game"><meta property="og:description" content="The seeker counts to 45. Where will you be?"><meta property="og:type" content="website"><meta property="og:url" content="https://hide-n-seek.oddworkers.workers.dev/"><meta property="og:image" content="https://hide-n-seek.oddworkers.workers.dev/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "hide.n.seek", "alternateName": ["Hide n Seek", "hide n seek game"], "url": "https://hide-n-seek.oddworkers.workers.dev/", "image": "https://hide-n-seek.oddworkers.workers.dev/preview.jpg", "description": "Play hide.n.seek, a free 3D hide n seek game in your browser. Run, duck and hide while the seeker counts to 45. Play alone or with friends on phone, iPad or laptop.", "genre": ["Hide and seek", "Party game"], "applicationCategory": "GameApplication", "operatingSystem": "Any", "gamePlatform": ["Web browser", "Phone", "iPad", "Laptop"], "playMode": ["SinglePlayer", "MultiPlayer"], "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/site.webmanifest">
 <style>@font-face{font-family:Fredoka;font-weight:400;font-display:swap;src:url(/fonts/fredoka-latin-400-normal.woff2) format("woff2")}@font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(/fonts/fredoka-latin-500-normal.woff2) format("woff2")}@font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(/fonts/fredoka-latin-600-normal.woff2) format("woff2")}@font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(/fonts/fredoka-latin-700-normal.woff2) format("woff2")}</style>
 <style>
@@ -38,6 +40,7 @@ button.go,.btn.go{background:var(--sun)}button:active{transform:translateY(2px)}
 #dot{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0c302d;pointer-events:none}
 #card{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));max-height:calc(100% - 90px);overflow-y:auto;background:var(--card);border:4px solid var(--ink);border-radius:22px;padding:16px 18px;-webkit-user-select:auto;user-select:auto}
 .lead{margin-top:6px;color:var(--mute)}
+a{color:#0b6b60;font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .nm{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:10px;margin-top:8px}
 .nm input{width:100%;padding:4px 14px;background:#fff;color:var(--ink)}.nm button{padding:0}
@@ -64,7 +67,7 @@ button.go,.btn.go{background:var(--sun)}button:active{transform:translateY(2px)}
 <div id="stick" hidden><i></i></div>
 <div id="keys" hidden></div>
 <div id="act" hidden><button id="duck" aria-pressed="false">Duck</button><button id="main" class="go"></button></div>
-<section id="card"><h1>hide.n.seek</h1><p class="lead">Building the world…</p></section>
+<section id="card"><h1>hide.n.seek</h1><p class="lead">A free 3D hide n seek game you play in your browser. Run, duck behind something and stay quiet while the seeker counts to 45. Play with friends, hide alone or seek alone.</p><p class="lead"><a href="/how-to-play">How to play</a></p><p class="lead">Building the world…</p></section>
 <script src="/three-r128.min.js"></script>
 <script>
 {
@@ -78,7 +81,7 @@ document.addEventListener('click',()=>{try{ac=ac||new(window.AudioContext||windo
 const sndUI=()=>{$('snd').textContent=D0.snd?'Sound on':'Sound off'};$('snd').onclick=()=>{D0.snd=!D0.snd;save();sndUI()};sndUI();
 let rend=null;
 try{rend=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch{}
-if(!rend)card.innerHTML='<h1>3D won\'t start here</h1><p class="lead">This browser couldn\'t load the 3D graphics. Check your connection and reload, or try another browser.</p>';
+if(!rend)card.innerHTML='<h1>hide.n.seek</h1><p class="lead">A free 3D hide n seek game you play in your browser. Run, duck behind something and stay quiet while the seeker counts to 45. Play with friends, hide alone or seek alone.</p><p class="lead"><a href="/how-to-play">How to play</a></p><p class="lead">The 3D graphics didn\'t start in this browser. Check your connection and reload, or try another browser.</p>';
 else{
 const T=THREE,COUNT=45,SEEK=90;
 rend.shadowMap.enabled=true;rend.shadowMap.type=T.PCFSoftShadowMap;rend.outputEncoding=T.sRGBEncoding;
@@ -217,7 +220,7 @@ const tiles=v=>{thumb();return`<div class="sets">${KEYS.map(k=>`<button data-k="
 const each=f=>card.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>f(b.dataset.k));
 const VIEW={
 home(){if(curKey!=='jungle')world('jungle');else world('jungle');
-  html(`<h1>hide.n.seek</h1><p class="lead">Run, duck behind something and stay quiet. The seeker counts to 45.</p><div class="row"><button class="go" id="a">Play with friends</button><button id="b">Hide alone</button><button id="c">Seek alone</button></div>${D0.hideBest||D0.seekBest?`<p class="lead">${[D0.hideBest&&`Longest hide: ${D0.hideBest} s`,D0.seekBest&&`Best hunt: all found with ${D0.seekBest} s left`].filter(Boolean).join('. ')}.</p>`:''}`,
+  html(`<h1>hide.n.seek</h1><p class="lead">The 3D hide n seek game. Run, duck behind something and stay quiet while the seeker counts to 45. <a href="/how-to-play">How to play</a></p><div class="row"><button class="go" id="a">Play with friends</button><button id="b">Hide alone</button><button id="c">Seek alone</button></div>${D0.hideBest||D0.seekBest?`<p class="lead">${[D0.hideBest&&`Longest hide: ${D0.hideBest} s`,D0.seekBest&&`Best hunt: all found with ${D0.seekBest} s left`].filter(Boolean).join('. ')}.</p>`:''}`,
   {a:()=>{S={v:'setup'};go({})},b:()=>{S={v:'pick',solo:'hide'};go({})},c:()=>{S={v:'pick',solo:'seek'};go({})}})},
 setup(){const read=()=>{D0.names=[...card.querySelectorAll('.nm input')].map(e=>e.value);save()};
   html(`<h1>Who's playing?</h1><p class="lead">2 to 8 people, one screen.</p>${D0.names.map((n,i)=>`<div class="nm"><input type="text" id="pl-${i}" maxlength="12" autocomplete="off" placeholder="Player ${i+1}" aria-label="Name of player ${i+1}" value="${esc(n)}">${D0.names.length>2?`<button data-x="${i}" aria-label="Remove player ${i+1}">×</button>`:''}</div>`).join('')}<div class="row">${D0.names.length<8?'<button id="ad">Add a player</button>':''}<button class="go" id="st">Vote for a setting</button></div>`,

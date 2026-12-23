@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hide-n-seek.oddworkers.workers.dev/sitemap.xml
