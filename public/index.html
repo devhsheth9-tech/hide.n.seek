@@ -65,6 +65,8 @@ a{color:#0b6b60;font-weight:600}
 .good{background:#8fe3a8!important}.bad{background:#ff9c94!important}
 #pop{position:fixed;left:50%;top:25%;transform:translateX(-50%);display:grid;gap:2px;text-align:center;border:4px solid var(--ink);border-radius:18px;padding:12px 22px;width:max-content;max-width:88%;pointer-events:none;animation:pp .25s}
 #pop b{font-size:27px;line-height:1.1}@keyframes pp{from{transform:translateX(-50%) scale(.6)}}
+#sta{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(34vw,260px);height:20px;border:4px solid var(--ink);border-radius:12px;background:#fff8;overflow:hidden;pointer-events:none}#sta i{display:block;height:100%;background:#5fd07f}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.menu button{padding:8px 10px;line-height:1.2}
 #edge{position:fixed;inset:0;border:12px solid var(--hot);pointer-events:none}
 .code{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.code span{width:100%;color:var(--mute)}.code b{font-size:42px;line-height:1;letter-spacing:.08em}
 .who{display:inline-block;background:#e8f3d6;color:var(--ink);border-radius:8px;padding:2px 10px;margin:2px 0;font-weight:600}.who.off{opacity:.45}
@@ -75,8 +77,9 @@ a{color:#0b6b60;font-weight:600}
 <div id="top"><button id="hm" hidden>Home</button><span id="say" role="status"></span><button id="snd">Sound on</button><div id="num" hidden></div></div>
 <div id="edge" hidden></div><div id="dot" hidden></div><div id="fx" role="status"></div><div id="pop" role="status" hidden></div>
 <div id="stick" hidden><i></i></div>
+<div id="sta" hidden aria-hidden="true"><i></i></div>
 <div id="keys" hidden></div>
-<div id="act" hidden><button id="duck" aria-pressed="false">Duck</button><button id="main" class="go"></button></div>
+<div id="act" hidden><button id="run" aria-pressed="false">Sprint</button><button id="duck" aria-pressed="false">Duck</button><button id="main" class="go"></button></div>
 <section id="card"><h1>hide.n.seek</h1><p class="lead">A free 3D hide n seek game you play in your browser. Run, duck behind something and stay quiet while the seeker counts to 45. Make an online party with friends, hide alone or seek alone.</p><p class="lead"><a href="/how-to-play">How to play</a></p><p class="lead">Building the world…</p></section>
 <script src="/three-r128.min.js"></script>
 <script type="module" src="/game.js"></script>

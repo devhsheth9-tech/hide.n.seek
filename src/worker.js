@@ -7,6 +7,12 @@ const MAX = 8;
 const TICK = 125;
 const EMPTY_FOR = 10 * 60_000; // an empty party is deleted after this
 const AWAY_FOR = 20_000;       // a player who drops out can come back within this
+const QUICK_WAIT = 20_000;     // a quick game waits this long for more people, then bots fill in
+const QUICK_SIZE = 5;          // a quick game has at least this many players
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// Strangers never see typed names: quick games hand out made-up ones.
+const FIRST = ['Sneaky', 'Quiet', 'Speedy', 'Sleepy', 'Brave', 'Wobbly', 'Lucky', 'Jolly', 'Tiny', 'Fuzzy'];
+const FRUIT = ['Mango', 'Biscuit', 'Noodle', 'Pepper', 'Waffle', 'Peanut', 'Pickle', 'Muffin', 'Papaya', 'Radish', 'Dumpling', 'Coconut'];
 
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => LETTERS[n % LETTERS.length]).join('');
 const text = (s, status) => new Response(s, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -24,6 +30,10 @@ export default {
       }
       return text('Try again', 503);
     }
+    if (url.pathname === '/api/quick' && req.method === 'POST') {
+      const code = await env.QUICK.getByName('quick').find();
+      return code ? Response.json({ code }, { headers: { 'Cache-Control': 'no-store' } }) : text('Try again', 503);
+    }
     const code = url.pathname.match(/^\/api\/party\/([A-Z]{5})$/)?.[1];
     if (code && CODE.test(code)) {
       if (req.headers.get('Upgrade') !== 'websocket') return text('Expected a WebSocket', 426);
@@ -32,6 +42,24 @@ export default {
     return text('Not found', 404);
   },
 };
+
+/* Knows which quick games are still waiting for players. */
+export class Quick extends DurableObject {
+  async find() {
+    const now = Date.now(), all = (await this.ctx.storage.get('open')) ?? {};
+    for (const c in all) if (all[c].until < now + 1500) delete all[c];
+    let code = Object.keys(all).filter((c) => all[c].n < MAX).sort((a, b) => all[b].n - all[a].n)[0];
+    for (let i = 0; !code && i < 5; i++) { const c = newCode(); if (await this.env.PARTY.getByName(c).open(c, true)) { code = c; all[c] = { n: 0, until: now + 30_000 }; } }
+    if (code) all[code].n++;
+    await this.ctx.storage.put('open', all);
+    return code ?? null;
+  }
+  async put(code, n, until) {
+    const all = (await this.ctx.storage.get('open')) ?? {};
+    if (until) all[code] = { n, until }; else delete all[code];
+    await this.ctx.storage.put('open', all);
+  }
+}
 
 /* One party. The players list and scores are stored; positions live in memory only while a round runs. */
 export class Party extends DurableObject {
@@ -42,18 +70,23 @@ export class Party extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get('s')) ?? null;
       // a restart in the middle of a game loses the positions, so send everyone back to the lobby
-      if (this.s && this.s.ph !== 'lobby') { this.reset(); this.s.note = 'The party restarted. Scores were cleared.'; await this.save(); }
+      if (this.s && this.s.ph !== 'lobby') { this.reset(); this.s.note = 'The party restarted. Scores were cleared.'; await this.save(); await this.plan(); }
     });
   }
-  async open(code) {
+  async open(code, pub = false) {
     if (this.s) return false;
-    this.s = { code, ph: 'lobby', host: 0, next: 1, ps: [], set: 'jungle', order: [], rd: 0, note: '' };
+    this.s = { code, ph: 'lobby', host: 0, next: 1, ps: [], set: 'jungle', order: [], rd: 0, note: '', pub, at: 0, drv: 0 };
     await this.save();
-    await this.ctx.storage.setAlarm(Date.now() + EMPTY_FOR);
+    await this.plan();
     return true;
   }
   save() { return this.ctx.storage.put('s', this.s); }
-  reset() { Object.assign(this.s, { ph: 'lobby', order: [], rd: 0, sk: 0 }); for (const p of this.s.ps) { p.sc = 0; p.play = false; p.vote = null; p.log = ''; } }
+  reset() { Object.assign(this.s, { ph: 'lobby', order: [], rd: 0, sk: 0 }); for (const p of this.s.ps) { p.sc = 0; p.play = false; p.vote = null; p.log = ''; }
+    if (this.s.pub) { this.s.ps = this.s.ps.filter((p) => !p.bot); this.s.at = this.people().length ? Date.now() + QUICK_WAIT : 0; } else this.s.at = 0; }
+  people() { return this.s.ps.filter((p) => !p.bot && p.on); }
+  /* bots think on one player's device, the driver: someone here with the game on screen */
+  drive() { const s = this.s, ok = (p) => p && !p.bot && p.on && !p.hid; if (!ok(this.player(s.drv))) s.drv = (this.people().find(ok) ?? this.people()[0])?.id ?? 0; if (!this.people().some((p) => p.id === s.host)) s.host = this.people()[0]?.id ?? s.host; }
+  addBot() { const s = this.s, used = s.ps.map((p) => p.n), n = pick(FRUIT.filter((f) => !used.includes(f))) ?? 'Bot'; s.ps.push({ id: s.next++, key: '', bot: true, n, sc: 0, on: true, play: false, vote: null, log: '' }); }
 
   fetch() {
     const [client, server] = Object.values(new WebSocketPair());
@@ -69,13 +102,23 @@ export class Party extends DurableObject {
   hiders() { return this.s.ps.filter((p) => p.play && p.id !== this.s.sk); }
   room() {
     const s = this.s;
-    return { t: 'room', code: s.code, ph: s.ph, host: s.host, set: s.set, sk: s.sk, rd: s.rd, of: s.order.length, note: s.note, tie: !!s.tie,
-      ps: s.ps.map((p) => ({ id: p.id, n: p.n, sc: p.sc, on: p.on, play: p.play, vote: p.vote, log: p.log })) };
+    return { t: 'room', code: s.code, ph: s.ph, host: s.host, set: s.set, sk: s.sk, rd: s.rd, of: s.order.length, note: s.note, tie: !!s.tie, pub: !!s.pub, drv: s.drv, wait: s.at ? Math.max(0, s.at - Date.now()) : 0,
+      ps: s.ps.map((p) => ({ id: p.id, n: p.n, sc: p.sc, on: p.on, bot: !!p.bot, play: p.play, vote: p.vote, log: p.log })) };
   }
-  async share() { await this.save(); this.all(this.room()); }
+  async share() {
+    this.drive(); await this.save(); this.all(this.room()); await this.plan();
+    const s = this.s; if (s.pub) this.ctx.waitUntil(this.env.QUICK.getByName('quick').put(s.code, this.people().length, s.ph === 'lobby' && this.people().length ? s.at : 0).catch(() => {}));
+  }
+  /* one alarm covers everything that is due: the next phase, people who dropped out, an empty party */
+  async plan() {
+    const s = this.s; if (!s) return;
+    const t = s.ps.filter((p) => !p.on).map((p) => p.gone + AWAY_FOR); if (s.at) t.push(s.at);
+    if (this.people().length) s.empty = 0; else t.push(s.empty ||= Date.now() + EMPTY_FOR);
+    if (t.length) await this.ctx.storage.setAlarm(Math.max(Date.now() + 50, Math.min(...t))); else await this.ctx.storage.deleteAlarm();
+  }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 400 || !this.s) return;
+    if (typeof raw !== 'string' || raw.length > 900 || !this.s) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
     const s = this.s, a = ws.deserializeAttachment();
@@ -88,25 +131,40 @@ export class Party extends DurableObject {
           L.x = Math.max(-20, Math.min(20, m.x)); L.z = Math.max(-20, Math.min(20, m.z)); L.y = m.y % 7; L.m = Math.max(0, Math.min(9, m.m)); L.d = !!m.d;
         }
         return;
-      case 'catch': return this.grab(p, m.id);
+      case 'catch': { const by = m.by && p.id === s.drv ? this.player(m.by) : null; return this.grab(by?.bot ? by : p, m.id); }
+      case 'bp':
+        if (p.id === s.drv && Array.isArray(m.b)) for (const b of m.b.slice(0, MAX)) {
+          if (!Array.isArray(b) || !b.every(Number.isFinite) || !this.player(b[0])?.bot) continue;
+          const B = this.live.get(b[0]); if (B && !B.out) { B.x = Math.max(-20, Math.min(20, b[1])); B.z = Math.max(-20, Math.min(20, b[2])); B.y = b[3] % 7; B.d = !!b[4]; B.m = Math.max(0, Math.min(9, b[5])); }
+        }
+        return;
+      case 'hid': if (!!p.hid !== !!m.v) { p.hid = !!m.v; await this.share(); } return;
+      case 'bot':
+        if (!host || s.ph !== 'lobby' || s.pub) return;
+        for (let i = 0; i < Math.min(7, Math.abs(m.n | 0)); i++) if (m.n > 0) { if (s.ps.length < MAX) this.addBot(); } else { const at = s.ps.findLastIndex((q) => q.bot); if (at >= 0) s.ps.splice(at, 1); }
+        return this.share();
+      case 'now': if (s.pub && s.ph === 'lobby' && this.people().length === 1) await this.begin(); return;
       case 'vote': if (s.ph === 'lobby' && R.SETTINGS.includes(m.set)) { p.vote = m.set; await this.share(); } return;
-      case 'start': if (host && s.ph === 'lobby') await this.begin(); return;
-      case 'next': if (host && s.ph === 'end') await this.nextRound(); return;
-      case 'lobby': if (host && (s.ph === 'win' || s.ph === 'end')) { this.reset(); s.note = ''; await this.share(); } return;
+      case 'start': if (host && !s.pub && s.ph === 'lobby') await this.begin(); return;
+      case 'next': if (host && !s.pub && s.ph === 'end') await this.nextRound(); return;
+      case 'lobby': if (host && !s.pub && (s.ph === 'win' || s.ph === 'end')) { this.reset(); s.note = ''; await this.share(); } return;
       case 'bye': ws.serializeAttachment(null); ws.close(1000, 'bye'); await this.drop(p.id); return;
     }
   }
   async join(ws, m) {
-    const s = this.s, key = String(m.key ?? '').slice(0, 64), name = String(m.name ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 12) || 'Player';
+    const s = this.s, key = String(m.key ?? '').slice(0, 64); let name = String(m.name ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 12) || 'Player';
     if (key.length < 16) return;
+    if (s.pub) for (let i = 0; i < 20; i++) { name = `${pick(FIRST)} ${pick(FRUIT)}`; if (!s.ps.some((q) => q.n === name)) break; }
     let p = s.ps.find((q) => q.key === key);
     if (!p) {
+      if (s.ps.length >= MAX && s.ph === 'lobby') { const at = s.ps.findLastIndex((q) => q.bot); if (at >= 0) s.ps.splice(at, 1); } // people come before bots
       if (s.ps.length >= MAX) { this.tell(ws, { t: 'no', why: 'This party is full. It holds 8 players.' }); return ws.close(4003, 'full'); }
       p = { id: s.next++, key, n: name, sc: 0, on: true, play: false, vote: null, log: '' };
       s.ps.push(p);
     } else for (const w of this.socks(p.id)) { w.serializeAttachment(null); w.close(4001, 'opened again'); }
-    p.on = true; p.gone = 0;
-    if (!this.player(s.host)) s.host = p.id;
+    p.on = true; p.gone = 0; p.hid = false;
+    if (!s.host) s.host = p.id;
+    if (s.pub && s.ph === 'lobby') { if (!s.at) s.at = Date.now() + QUICK_WAIT; if (this.people().length >= MAX) s.at = Math.min(s.at, Date.now() + 3000); }
     ws.serializeAttachment({ id: p.id });
     this.tell(ws, { t: 'you', id: p.id });
     await this.share();
@@ -120,18 +178,16 @@ export class Party extends DurableObject {
     const p = this.player(a.id);
     if (!p || this.socks(p.id).some((w) => w !== ws)) return;
     p.on = false; p.gone = Date.now();
-    await this.ctx.storage.setAlarm(Date.now() + AWAY_FOR);
     await this.share();
   }
   async drop(id) { // a player is gone for good
     const s = this.s, was = s.sk === id && (s.ph === 'hide' || s.ph === 'seek');
     const p = this.player(id); if (!p) return;
     s.ps = s.ps.filter((q) => q !== p); this.live.delete(id);
-    if (s.host === id) s.host = (s.ps.find((q) => q.on) ?? s.ps[0])?.id ?? 0;
     const at = s.order.indexOf(id);
     if (at > s.rd) s.order.splice(at, 1);
-    if (!s.ps.some((q) => q.on)) await this.ctx.storage.setAlarm(Date.now() + EMPTY_FOR);
-    if (s.ph !== 'lobby' && s.ps.filter((q) => q.play).length < 2) { this.stop(); this.reset(); s.note = 'Not enough players left, so the game stopped.'; }
+    if (s.ph !== 'lobby' && !s.ps.some((q) => !q.bot)) { this.stop(); this.reset(); s.at = 0; }
+    else if (s.ph !== 'lobby' && s.ps.filter((q) => q.play).length < 2) { this.stop(); this.reset(); s.note = 'Not enough players left, so the game stopped.'; }
     else if (was) return this.finish(`${p.n} was the seeker and left.`);
     else if (s.ph === 'seek' && this.hiders().every((q) => this.live.get(q.id)?.out)) return this.finish('');
     await this.share();
@@ -140,15 +196,22 @@ export class Party extends DurableObject {
     if (!this.s) return;
     const now = Date.now();
     for (const p of [...this.s.ps]) if (!p.on && now - p.gone >= AWAY_FOR - 500) await this.drop(p.id);
-    if (!this.s.ps.length && !this.ctx.getWebSockets().length) { this.stop(); this.s = null; await this.ctx.storage.deleteAll(); return; }
-    const away = this.s.ps.filter((p) => !p.on).map((p) => p.gone + AWAY_FOR);
-    if (away.length) await this.ctx.storage.setAlarm(Math.max(now + 1000, Math.min(...away)));
-    else if (!this.s.ps.some((p) => p.on)) await this.ctx.storage.setAlarm(now + EMPTY_FOR);
+    const s = this.s;
+    if (!this.people().length && s.empty && now >= s.empty - 500) { this.stop(); this.s = null; await this.ctx.storage.deleteAll(); return; }
+    if (s.at && now >= s.at - 100) { // a quick game moves on by itself
+      s.at = 0;
+      if (s.ph === 'lobby') { if (this.people().length) return this.begin(); }
+      else if (s.ph === 'end') return this.nextRound();
+      else if (s.ph === 'win') { this.reset(); s.note = ''; return this.share(); }
+    }
+    await this.plan();
   }
 
   /* ---- a game: everyone is the seeker once ---- */
   async begin() {
-    const s = this.s, here = s.ps.filter((p) => p.on);
+    const s = this.s; s.at = 0;
+    if (s.pub) while (s.ps.filter((p) => p.on).length < QUICK_SIZE && s.ps.length < MAX) this.addBot();
+    const here = s.ps.filter((p) => p.on);
     if (here.length < 2) { s.note = 'You need at least 2 players.'; return this.share(); }
     const n = {}; for (const p of here) if (p.vote) n[p.vote] = (n[p.vote] ?? 0) + 1;
     const top = Math.max(0, ...Object.values(n)), won = top ? Object.keys(n).filter((k) => n[k] === top) : R.SETTINGS;
@@ -160,11 +223,11 @@ export class Party extends DurableObject {
   async nextRound() {
     const s = this.s; s.rd++;
     while (s.rd < s.order.length && !this.player(s.order[s.rd])) s.rd++;
-    if (s.rd >= s.order.length) { s.ph = 'win'; return this.share(); }
+    if (s.rd >= s.order.length) { s.ph = 'win'; s.at = s.pub ? Date.now() + 10_000 : 0; return this.share(); }
     await this.round();
   }
   async round() {
-    const s = this.s; s.sk = s.order[s.rd]; s.ph = 'hide'; s.note = '';
+    const s = this.s; s.sk = s.order[s.rd]; s.ph = 'hide'; s.note = ''; s.at = 0;
     this.live.clear();
     const hs = this.hiders();
     hs.forEach((p, i) => { const a = i / hs.length * 6.283; this.live.set(p.id, { x: Math.sin(a) * 3.7, z: Math.cos(a) * 3.7, y: a + Math.PI, m: 0, d: false, out: false, a: {}, fx: {} }); });
@@ -174,7 +237,7 @@ export class Party extends DurableObject {
     clearInterval(this.timer); this.timer = setInterval(() => this.tick(), TICK);
   }
   stop() { clearInterval(this.timer); this.timer = null; this.live.clear(); }
-  give(id, k, t) { const L = this.live.get(id); if (!L) return; L.fx[k] = t; this.to(id, { t: 'fx', k, s: t }); }
+  give(id, k, t) { const L = this.live.get(id); if (!L) return; L.fx[k] = t; if (this.player(id)?.bot) this.to(this.s.drv, { t: 'bfx', id, k, s: t }); else this.to(id, { t: 'fx', k, s: t }); }
   tick() {
     const now = Date.now(), dt = Math.min(1, (now - this.last) / 1000), s = this.s; this.last = now;
     if (!s || (s.ph !== 'hide' && s.ph !== 'seek')) return this.stop();
@@ -215,6 +278,6 @@ export class Party extends DurableObject {
     const counted = s.ph === 'seek' && !note;
     for (const p of hs) { const out = this.live.get(p.id)?.out; if (out) got++; else if (counted) p.sc += 3; p.log = out ? 'Found' : counted ? 'Never found, +3' : 'No points this round'; }
     const sk = this.player(s.sk); if (sk) { const b = got + (hs.length && got === hs.length ? 2 : 0); sk.sc += b; sk.log = `Seeker, found ${got} of ${hs.length}, +${b}`; }
-    this.stop(); s.ph = 'end'; s.note = note; await this.share();
+    this.stop(); s.ph = 'end'; s.note = note; s.at = s.pub ? Date.now() + 8000 : 0; await this.share();
   }
 }

@@ -4,7 +4,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  // One Party object per online party. The SQLite kind works on the free plan.
-  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "Party" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }]
+  // One Party object per online party, and one Quick object that matches strangers. The SQLite kind works on the free plan.
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "Party" }, { "name": "QUICK", "class_name": "Quick" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }, { "tag": "v2", "new_sqlite_classes": ["Quick"] }]
 }
