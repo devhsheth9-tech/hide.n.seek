@@ -1,0 +1,6 @@
+{
+  // Cloudflare Worker names cannot contain dots, so the address uses dashes.
+  "name": "hide-n-seek",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" }
+}
